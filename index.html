@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- タイトル: 日本語テキスト -->
+    <title>日本語テキスト</title>
+    <style>
+        /* 💡 修正 1: HTMLとBODYの基本設定 */
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            overflow: hidden; /* 全体でスクロールバーが出ないようにする */
+        }
+        
+        /* ヘッダーの固定スタイル */
+        .header-fixed {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            background-color: #f4f4f4;
+            /* 修正点 3: ヘッダー上部に2pxの「マージン」効果を追加 */
+            /* padding-topを増やして上部の隙間を作り、box-shadowと分離 */
+            /* 💡 修正: 下側のパディングを 2px から 0px に変更 */
+            padding: 4px 5px 0px 5px; /* 上4px, 左右5px, 下0px */
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+            z-index: 1000;
+            display: flex;
+            /* 修正点 2: 要素を右寄せに統一 */
+            justify-content: flex-end; 
+            overflow-x: auto;
+            gap: 8px; /* 要素間の隙間を少し広くして見やすく */
+            align-items: center; /* ヘッダー全体の要素を垂直中央に維持 */
+        }
+
+        :root {
+            /* ヘッダーの高さをJavaScriptで計算できるよう、CSS変数として定義 */
+            --header-height: 25px; 
+        }
+
+        /* PDFビューアコンテナ */
+        .pdf-viewer-container {
+            /* padding-topはJavaScriptで計算された--header-heightに依存します */
+            padding-top: var(--header-height);
+            /* 💡 修正: ページ全体の高さを利用 */
+            height: 100vh; 
+            box-sizing: border-box;
+            overflow: auto; /* PDFビューアコンテナでスクロールを管理 */
+            
+            /* 💡 追加: 最大幅の制限を解除し、iframeが100%幅になるのを妨げないようにする */
+            max-width: none; 
+        }
+
+        /* PDFビューア iframe */
+        #pdf-viewer {
+            /* 💡 修正: 100%幅ではなく、ビューポート幅(100vw)を使用し、わずかな隙間を埋める */
+            width: 100vw; 
+            height: 100%;
+            border: none;
+            /* 💡 修正: iframeのmax-widthも解除 */
+            max-width: none; 
+            max-height: 100%;
+        }
+
+        /* フォーム要素の共通スタイル */
+        select, button, label {
+            /* 修正点: 高さ、パディング、フォントサイズを縮小 */
+            padding: 1px 5px; 
+            border: 1px solid #ccc;
+            border-radius: 3px; /* 角丸も少し小さく */
+            font-size: 11px; 
+            flex-shrink: 0;
+            height: 20px; 
+            cursor: pointer;
+            line-height: 1; 
+        }
+        
+        /* 💡 selectのフォントは通常、buttonのみ太字を維持 */
+        select {
+            font-weight: normal;
+        }
+        
+        button {
+            font-weight: bold;
+        }
+        
+        /* 選択肢（オプション）のテキストを太字にするためのクラス */
+        .bold-option {
+            font-weight: bold;
+        }
+
+        /* 個別オプションの色設定 (選択後の表示に適用) */
+        .mnn-option {
+            color: #1e40af; /* みんなの日本語: 青 */
+        }
+        .maru-option {
+            color: #7e22ce; /* まるごと: 紫 */
+        }
+
+        /* 💡 NEW-PDF用の色設定 (カスタムPDF) */
+        .custom-pdf-option {
+            color: #047857; /* 緑 */
+        }
+        
+        /* 💡 藍宝（Lanbao）用の色設定 (新しいカスタムPDF) */
+        .lanbao-option {
+            color: #2563eb; /* 青系（藍宝の「藍」をイメージ）*/
+        }
+
+        /* セパレーターのスタイル */
+        .separator-option {
+            background-color: #e0e0e0;
+            color: #555;
+            font-weight: normal;
+            height: 20px; 
+            line-height: 18px; 
+            border: none;
+            cursor: default;
+        }
+
+        /* オーディオプレイヤー */
+        #audio-player {
+            width: 300px; /* 少し短くしてモバイル対応を改善 */
+            flex-shrink: 0;
+            /* 修正: 高さを他の要素と揃えるために明示的に設定 */
+            height: 20px; 
+        }
+
+        /* ナビゲーションボタン */
+        .nav-button {
+            width: 20px; 
+            padding: 0;
+        }
+        
+        #next-mp3-btn {
+            margin-left: -5px; 
+        }
+
+        /* 修正点 1: ラベルのテキストを上下中央に配置 */
+        label {
+            font-size: 11px; 
+            flex-shrink: 0;
+            font-weight: 500;
+            padding: 1px 5px; 
+            border: none; 
+            cursor: default; /* ラベルはカーソルをデフォルトに */
+            
+            /* 💡 追加: テキストを垂直中央に配置 */
+            display: flex;
+            align-items: center;
+        }
+
+        /* MP3関連要素をまとめたコンテナ（JSで制御） */
+        .mp3-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px; /* ヘッダーのギャップと合わせる */
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header-fixed">
+        <!-- 💡 マスター教科書選択プルダウン -->
+        <label for="course-select">📘 テキスト:</label>
+        <select id="course-select" onchange="loadCourse()">
+            <option value="" disabled selected>テキストを選択してください</option>
+        </select>
+        
+        <!-- MP3関連のコントロールをまとめたコンテナ -->
+        <div class="mp3-controls" id="mp3-controls">
+            <!-- 💡 MP3トラック選択プルダウン (ラベルをMP3に変更) -->
+            <label for="mp3-select">🎧 MP3:</label>
+            <select id="mp3-select" onchange="loadMp3()">
+                <option value="" disabled selected>MP3</option>
+            </select>
+            
+            <button id="prev-mp3-btn" class="nav-button" onclick="changeMp3(-1)">←</button>
+            <button id="next-mp3-btn" class="nav-button" onclick="changeMp3(1)">→</button>
+            
+            <audio id="audio-player" controls></audio>
+        </div>
+
+    </div>
+
+    <div class="pdf-viewer-container">
+        <!-- scrolling="yes"で手動スクロールを確実に有効化 -->
+        <iframe id="pdf-viewer" src="" title="PDF Viewer" scrolling="yes"></iframe>
+    </div>
+
+    <script>
+        // DOM要素の取得
+        const courseSelect = document.getElementById('course-select');
+        const mp3Select = document.getElementById('mp3-select');
+        const pdfViewer = document.getElementById('pdf-viewer');
+        const audioPlayer = document.getElementById('audio-player');
+        // 💡 MP3コントロールコンテナの取得
+        const mp3Controls = document.getElementById('mp3-controls');
+        
+        // ヘッダーの高さを設定 (リサイズ対策)
+        const updateHeaderHeight = () => {
+            const actualHeaderHeight = document.querySelector('.header-fixed').offsetHeight;
+            // 💡 修正: ヘッダーのレイアウト変更に合わせて高さを正確に反映
+            document.documentElement.style.setProperty('--header-height', actualHeaderHeight + 'px');
+        };
+
+        // 初期ロード時とウィンドウサイズ変更時に高さを更新
+        window.addEventListener('load', updateHeaderHeight);
+        window.addEventListener('resize', updateHeaderHeight);
+
+        // まるごと中級１のMP3パターン定義 (変更なし)
+        const MARU_C1_PATTERNS = [
+            { prefix: '1', count: 51 }, { prefix: '2', count: 56 }, { prefix: '3', count: 57 }, 
+            { prefix: '4', count: 66 }, { prefix: '5', count: 64 }, { prefix: '6', count: 44 }, 
+            { prefix: '7', count: 50 }, { prefix: '8', count: 56 }, { prefix: '9', count: 55 }, 
+            { prefix: 'T', count: 6 }
+        ];
+
+        // まるごと中級２のMP3パターン定義 (変更なし)
+        const MARU_C2_PATTERNS = [
+            { prefix: '1', count: 60 }, { prefix: '2', count: 69 }, { prefix: '3', count: 69 }, 
+            { prefix: '4', count: 59 }, { prefix: '5', count: 57 }, { prefix: '6', count: 56 }, 
+            { prefix: '7', count: 63 }, { prefix: '8', count: 64 }, { prefix: '9', count: 59 }, 
+            { prefix: 'T', count: 6 }
+        ];
+
+        /**
+         * すべてのコース設定データ
+         */
+        const courseData = [
+            // --- まるごと (MARU) ---
+            
+            // 入門 (Level 1)
+            { key: "MARU-N1A", label: "まるごとー入門活動", type: "MARU", pdfPath: "marugoto/text/1/k.pdf", mp3: { type: "sequential", folder: "marugoto/mp3/1/k/", count: 271 } }, 
+            { key: "MARU-N1R", label: "まるごとー入門理解", type: "MARU", pdfPath: "marugoto/text/1/r.pdf", mp3: { type: "sequential", folder: "marugoto/mp3/1/r/", count: 310 } }, 
+            
+            // 初級１ (Level 2)
+            { key: "MARU-S1A", label: "まるごとー初級１活動", type: "MARU", pdfPath: "marugoto/text/2/1_k.pdf", mp3: { type: "sequential", folder: "marugoto/mp3/2/1/k/", count: 224 } }, 
+            { key: "MARU-S1R", label: "まるごとー初級１理解", type: "MARU", pdfPath: "marugoto/text/2/1_r.pdf", mp3: { type: "sequential", folder: "marugoto/mp3/2/1/r/", count: 295 } }, 
+            
+            // 初級２ (Level 2)
+            { key: "MARU-S2A", label: "まるごとー初級２活動", type: "MARU", pdfPath: "marugoto/text/2/2_k.pdf", mp3: { type: "sequential", folder: "marugoto/mp3/2/2/k/", count: 227 } }, 
+            { key: "MARU-S2R", label: "まるごとー初級２理解", type: "MARU", pdfPath: "marugoto/text/2/2_r.pdf", mp3: { type: "sequential", folder: "marugoto/mp3/2/2/r/", count: 317 } }, 
+            
+            // 初中級 (Level 3)
+            { key: "MARU-I", label: "まるごとー初中級", type: "MARU", pdfPath: "marugoto/text/3/1.pdf", mp3: { type: "sequential", folder: "marugoto/mp3/3/", count: 214 } }, 
+            
+            // 中級１ (Level 4)
+            { 
+                key: "MARU-C1", 
+                label: "まるごとー中級１", 
+                type: "MARU", 
+                pdfPath: "marugoto/text/4/1.pdf", 
+                mp3: { 
+                    type: "complex_fixed", 
+                    folder: "marugoto/mp3/4/1/", 
+                    patterns: MARU_C1_PATTERNS 
+                } 
+            }, 
+            
+            // 中級２ (Level 4)
+            { 
+                key: "MARU-C2", 
+                label: "まるごとー中級２", 
+                type: "MARU", 
+                pdfPath: "marugoto/text/4/2.pdf", 
+                mp3: { 
+                    type: "complex_fixed", 
+                    folder: "marugoto/mp3/4/2/", 
+                    patterns: MARU_C2_PATTERNS 
+                } 
+            }, 
+
+            // --- セパレーターを挿入するためのプレースホルダー ---
+            { key: "SEPARATOR1", label: "──────────", type: "SEPARATOR", pdfPath: "", mp3: { type: "none" } },
+
+            // --- みんなの日本語 (MNN) --- 
+            { key: "MNN-S1", label: "みんなの日本語ー初級１", type: "MNN", pdfPath: "minna_no_nihongo/text/1.pdf", mp3: { type: "sequential", folder: "minna_no_nihongo/mp3/1/", count: 87 } },
+            { key: "MNN-S2", label: "みんなの日本語ー初級２", type: "MNN", pdfPath: "minna_no_nihongo/text/2.pdf", mp3: { type: "sequential", folder: "minna_no_nihongo/mp3/2/", count: 75 } },
+            { key: "MNN-C1", label: "みんなの日本語ー中級１", type: "MNN", pdfPath: "minna_no_nihongo/text/3.pdf", mp3: { type: "sequential", folder: "minna_no_nihongo/mp3/3/", count: 53 } },
+            { key: "MNN-C2", label: "みんなの日本語ー中級２", type: "MNN", pdfPath: "minna_no_nihongo/text/4.pdf", mp3: { type: "sequential", folder: "minna_no_nihongo/mp3/4/", count: 27 } },
+
+            // --- セパレーターを挿入するためのプレースホルダー ---
+            { key: "SEPARATOR2", label: "──────────", type: "SEPARATOR", pdfPath: "", mp3: { type: "none" } },
+            
+            // 助詞（jyoshi）のPDF
+            { key: "JYOSHI", label: "助詞", type: "CUSTOM_PDF", pdfPath: "PDF/jyoshi/jyoshi.PDF", mp3: { type: "none" } },
+            
+            // 面接（mensetsu）のPDF
+            { key: "MENTSETSU", label: "面接", type: "CUSTOM_PDF", pdfPath: "PDF/mensetsu/mensetsu_120.pdf", mp3: { type: "none" } },
+            
+            // business 
+            { key: "BUSINESS", label: "ビジネス: 実用_aruku", type: "CUSTOM_PDF", pdfPath: "PDF/business/Jitsuyo_business_aruku.pdf", mp3: { type: "none" } },
+            
+            // ikita
+            { key: "IKITA", label: "イキタ: ikita_sozai", type: "CUSTOM_PDF", pdfPath: "PDF/ikita/ikita_sozai.pdf", mp3: { type: "none" } },
+            
+            // school_text
+            { key: "SCHOOL-T1", label: "学校テキスト: 3_1", type: "CUSTOM_PDF", pdfPath: "PDF/school_text/3_1.pdf", mp3: { type: "none" } },
+            { key: "SCHOOL-T2", label: "学校テキスト: 3_2", type: "CUSTOM_PDF", pdfPath: "PDF/school_text/3_2.pdf", mp3: { type: "none" } },
+            
+            // TRY
+            { key: "TRY-N1", label: "TRY: N1", type: "CUSTOM_PDF", pdfPath: "PDF/TRY/TRY_N1.pdf", mp3: { type: "none" } },
+            { key: "TRY-N2", label: "TRY: N2", type: "CUSTOM_PDF", pdfPath: "PDF/TRY/TRY_N2.pdf", mp3: { type: "none" } },
+            { key: "TRY-N3", label: "TRY: N3", type: "CUSTOM_PDF", pdfPath: "PDF/TRY/TRY_N3.pdf", mp3: { type: "none" } },
+            { key: "TRY-N4", label: "TRY: N4", type: "CUSTOM_PDF", pdfPath: "PDF/TRY/TRY_N4.pdf", mp3: { type: "none" } },
+            { key: "TRY-N5", label: "TRY: N5", type: "CUSTOM_PDF", pdfPath: "PDF/TRY/TRY_N5.pdf", mp3: { type: "none" } },
+            
+            // --- セパレーターを挿入するためのプレースホルダー ---
+            { key: "SEPARATOR3", label: "──────────", type: "SEPARATOR", pdfPath: "", mp3: { type: "none" } },
+
+            // --- 💡 追加: 蓝宝 (Lanbao) ---
+            { key: "LANBAO-N1", label: "蓝宝 N1", type: "LANBAO", pdfPath: "PDF/Lanbao/n1/lanbao_n1.pdf", mp3: { type: "none" } },
+            { key: "LANBAO-N2", label: "蓝宝 N2", type: "LANBAO", pdfPath: "PDF/Lanbao/n2/lanbao_n2.pdf", mp3: { type: "none" } },
+
+        ];
+
+        // --- 初期化処理 ---
+
+        /**
+         * マスタープルダウンを初期化
+         */
+        function initializeOptions() {
+            // 初期化時に、各オプションに色クラスを付与する
+            courseData.forEach(course => {
+                const option = document.createElement('option');
+                option.value = course.key;
+                option.textContent = course.label;
+                
+                // 教材タイプに応じてクラスを追加
+                if (course.type === 'MNN') {
+                    option.classList.add('mnn-option');
+                    option.classList.add('bold-option');
+                } else if (course.type === 'MARU') {
+                    option.classList.add('maru-option');
+                    option.classList.add('bold-option');
+                } else if (course.type === 'CUSTOM_PDF') {
+                    // 新しいカスタムPDFのクラスを追加
+                    option.classList.add('custom-pdf-option');
+                    option.classList.add('bold-option');
+                } else if (course.type === 'LANBAO') {
+                    // 💡 追加: 藍宝（Lanbao）のクラス
+                    option.classList.add('lanbao-option');
+                    option.classList.add('bold-option');
+                } else if (course.type === 'SEPARATOR') {
+                    // セパレーターのオプションを追加し、選択不可にする
+                    option.classList.add('separator-option');
+                    option.disabled = true;
+                }
+                
+                courseSelect.appendChild(option);
+            });
+            // 初期化後、高さを一度更新
+            updateHeaderHeight();
+
+            // 💡 修正 3: 初期表示でMP3コントロールを非表示にする処理を削除
+        }
+        
+        // --- イベントハンドラ ---
+
+        /**
+         * マスターコースが選択されたときのメイン処理
+         */
+        function loadCourse() {
+            const selectedKey = courseSelect.value;
+            const course = courseData.find(c => c.key === selectedKey);
+
+            if (!course || course.type === 'SEPARATOR') return;
+
+            // 1. PDFをロード
+            pdfViewer.src = course.pdfPath;
+            
+            // 2. MP3プレイヤーをリセット
+            audioPlayer.pause();
+            audioPlayer.src = "";
+            mp3Select.innerHTML = '<option value="" disabled selected>MP3</option>'; // リセット
+
+            // 💡 修正 2: MP3コントロールの表示/非表示を切り替えるロジックを削除
+            // (コントロールは常に表示されるため)
+            
+            // 3. MP3トラックリストを生成・更新 (MP3がある場合のみリストを更新)
+            if (course.mp3.type !== "none") {
+                updateMp3Select(course);
+            }
+            
+            // 4. ヘッダーの高さを再計算 (表示/非表示の切り替えが無くなったので、これは固定されるはずだが念のため維持)
+            setTimeout(updateHeaderHeight, 0); 
+        }
+        
+        /**
+         * MP3トラックリストを生成・更新
+         */
+        function updateMp3Select(course) {
+            // mp3SelectはloadCourseで既にリセットされている前提
+
+            if (course.mp3.type === "sequential") {
+                // みんなの日本語/まるごと連番/新しい教材（連番）: 3桁連番 (001, 002, ...)
+                for (let i = 1; i <= course.mp3.count; i++) {
+                    const num = String(i).padStart(3, '0');
+                    const option = document.createElement('option');
+                    option.value = `${course.mp3.folder}${num}.mp3`;
+                    // プルダウンの表示: 001, 002, ...
+                    option.textContent = num; 
+                    option.classList.add('bold-option');
+                    mp3Select.appendChild(option);
+                }
+            } else if (course.mp3.type === "complex_fixed") {
+                // まるごと中級: 複雑なチャプター+トラック形式 (1_01, 1_02, ...)
+                course.mp3.patterns.forEach(pattern => {
+                    const prefix = pattern.prefix;
+                    const count = pattern.count;
+
+                    for (let i = 1; i <= count; i++) {
+                        const num = String(i).padStart(2, '0'); // トラック番号は2桁パディング (01, 02)
+                        const fileName = `${prefix}_${num}.mp3`;
+                        
+                        const option = document.createElement('option');
+                        option.value = `${course.mp3.folder}${fileName}`;
+                        // プルダウンの表示: 1_01, 1_02, ...
+                        option.textContent = `${prefix}_${num}`; 
+                        option.classList.add('bold-option');
+                        mp3Select.appendChild(option);
+                    }
+                });
+            }
+            // type: "none" の場合は、リスト生成は行わない（空のまま）
+        }
+        
+        /**
+         * 前/次トラックへ移動しロードする
+         */
+        function changeMp3(direction) {
+            const options = mp3Select.options;
+            let currentIndex = mp3Select.selectedIndex;
+
+            if (currentIndex === 0) {
+                // 初期状態の場合、進むなら1番目、戻るなら最後のトラックへ
+                if (direction === 1 && options.length > 1) {
+                    currentIndex = 1; 
+                } else if (direction === -1 && options.length > 1) {
+                    currentIndex = options.length - 1;
+                } else {
+                    return; // 選択肢がない場合は何もしない
+                }
+            } else {
+                currentIndex += direction;
+            }
+
+            if (currentIndex >= 1 && currentIndex < options.length) {
+                mp3Select.selectedIndex = currentIndex;
+                loadMp3(); // 選択後、ロード処理を呼び出す
+            }
+        }
+        
+        /**
+         * 選択されたMP3をロードする (自動再生はしない)
+         */
+        function loadMp3() {
+            const selectedMp3 = mp3Select.value;
+            if (selectedMp3) {
+                audioPlayer.src = selectedMp3;
+                // 自動再生はせず、ユーザーが手動でコントロールを押すのを待ちます。
+            }
+        }
+
+
+        document.addEventListener('DOMContentLoaded', initializeOptions);
+        
+    </script>
+</body>
+</html>
